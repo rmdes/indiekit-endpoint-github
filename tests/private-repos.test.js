@@ -70,6 +70,7 @@ const prEvent = (repoName, isPublic, title) => ({
  */
 function stubFetch(routes) {
   const calls = [];
+  new GitHubClient().cache.clear();
   globalThis.fetch = async (url) => {
     calls.push(String(url));
     const path = String(url).replace("https://api.github.com", "");

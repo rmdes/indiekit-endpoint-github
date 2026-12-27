@@ -3,7 +3,6 @@
 ## Package Overview
 
 **Name:** `@rmdes/indiekit-endpoint-github`
-**Version:** 1.0.6
 **Type:** Indiekit endpoint plugin
 **Repository:** https://github.com/rmdes/indiekit-endpoint-github
 
@@ -29,7 +28,9 @@ Controllers (dashboard, commits, stars, contributions, activity, featured, chang
 Nunjucks views (admin) OR JSON API (public)
 ```
 
-No database required. All data is fetched live from GitHub API with in-memory caching.
+Data is fetched from GitHub's API and kept in memory for 15 minutes, in one cache shared by all requests (`cache` in `lib/github-client.js`). Its keys tell private answers from public ones: never drop that part, or public pages would serve private repositories.
+
+The full list of stars is the exception: `lib/starred-sync.js` copies it to the database.
 
 ## Key Files
 
@@ -45,6 +46,9 @@ No database required. All data is fetched live from GitHub API with in-memory ca
 | `lib/controllers/activity.js` | Activity on user's repos from others |
 | `lib/controllers/featured.js` | Featured repositories with recent commits |
 | `lib/controllers/changelog.js` | Indiekit-specific changelog aggregator (categorizes by repo type) |
+| `lib/controllers/starred.js` | All stars, from the database |
+| `lib/starred-sync.js` | Background sync of stars and lists (GraphQL, needs a token) |
+| `lib/starred-cache.js` | Database access for stars |
 | `views/*.njk` | Nunjucks templates for admin pages |
 | `locales/en.json` | Internationalization strings |
 
@@ -74,20 +78,21 @@ No authentication required. Used by Eleventy frontend widgets.
 | `GET /github/api/featured` | `featuredController.api` | `{ featured: [...] }` |
 | `GET /github/api/changelog?days=30` | `changelogController.api` | `{ commits: [...], categories: {...}, totalCommits: N }` |
 
-## MongoDB Schema
+## Database
 
-**None.** This plugin does not use MongoDB. All data is fetched from GitHub API with in-memory caching.
+- `github_stars`: one document per starred repository, unique on `fullName`
+- `github_sync_state`: one document, `_id: "starred_sync"`
+
+Use only [Indiekit's Collection API](https://getindiekit.com/api/add-collection), so that the plug-in works on MongoDB and SQLite. Never look for a database in `init()`: Indiekit opens it after plugins initialise. `/api/starred/*` answers 503 without one.
 
 ## Configuration Options
 
 Configure in `indiekit.config.js`:
 
 ```javascript
-import GitHubEndpoint from "@rmdes/indiekit-endpoint-github";
-
 export default {
-  plugins: [
-    new GitHubEndpoint({
+  plugins: ["@rmdes/indiekit-endpoint-github"],
+  "@rmdes/indiekit-endpoint-github": {
       mountPath: "/github",          // Admin route prefix (default: /github)
       username: "your-username",     // GitHub username (REQUIRED)
       token: process.env.GITHUB_TOKEN, // GitHub PAT for private repos (optional)
@@ -104,8 +109,7 @@ export default {
         "owner/repo1",
         "owner/repo2",
       ],
-    }),
-  ],
+  },
 };
 ```
 
@@ -165,11 +169,7 @@ The Events API has several limitations:
 - `contributionsController`: Falls back to GitHub Search API (`/search/issues`) which has no 90-day limit
 
 ### 2. Private Repository Access
-Without a GitHub token, the plugin only shows public activity. With a token:
-- Uses `/user/repos` instead of `/users/:username/repos` (includes private repos)
-- Uses `/users/:username/events` instead of `/users/:username/events/public` (includes private activity)
-
-**Best practice:** Always configure `GITHUB_TOKEN` for complete activity visibility.
+The dashboard shows private repositories and activity if the token can read them (`includePrivate: true`). Public routes never do.
 
 ### 3. Rate Limiting
 - **Authenticated:** 5,000 requests/hour per token
@@ -201,7 +201,7 @@ If used outside the Indiekit ecosystem, this endpoint will return empty results 
 
 ### Implicit
 - Relies on native `fetch` (Node 18+)
-- No database dependencies
+- Without a database, everything but `/api/starred/*` works
 
 ## Debugging Tips
 
@@ -210,14 +210,6 @@ The plugin logs errors to console but not successful requests. To debug API call
 ```javascript
 // In lib/github-client.js, add before line 46:
 console.log('[GitHub] Fetching:', url);
-```
-
-### Inspect Cache
-The cache is stored in `GitHubClient` instances (per-request). To inspect:
-```javascript
-// In any controller, after creating client:
-console.log('Cache keys:', Array.from(client.cache.keys()));
-console.log('Cache size:', client.cache.size);
 ```
 
 ### Test Public API Routes Locally
@@ -259,15 +251,6 @@ curl -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/user/repos
    const data = await client.getNewData('value');
    const formatted = formatNewData(data);
    ```
-
-## Startup Gate
-
-This plugin uses `@rmdes/indiekit-startup-gate` to defer background tasks until the host signals readiness (after Eleventy build completes). This prevents resource contention during the build.
-
-**Deferred:** `startStarredSync()` — periodic GitHub starred repos sync
-**Immediate:** Routes, indexes, collection registration
-
-See workspace CLAUDE.md for the full startup-gate pattern. Any new background tasks added to this plugin MUST be wrapped in `waitForReady()`.
 
 ## Testing Checklist
 
