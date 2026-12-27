@@ -1,0 +1,37 @@
+<div class="github-featured">
+  {% for repo in featured %}
+  <article class="github-featured__repo">
+    <h3 class="github-featured__name">
+      <a href="{{ repo.url }}" target="_blank" rel="noopener">{{ repo.fullName }}</a>
+      {% if repo.isPrivate %}
+      {{ badge({ color: "blue", text: "Private" }) }}
+      {% endif %}
+    </h3>
+    {% if repo.description %}
+    <p class="github-featured__desc">{{ repo.description }}</p>
+    {% endif %}
+    <div class="github-featured__meta">
+      {% if repo.language %}
+      <span class="github-lang">{{ repo.language }}</span>
+      {% endif %}
+      <span>{{ repo.stars }} stars</span>
+      {% if repo.forks > 0 %}
+      <span>{{ repo.forks }} forks</span>
+      {% endif %}
+    </div>
+    {% if repo.commits and repo.commits.length > 0 %}
+    {% call details({ summary: "Recent commits (" ~ repo.commits.length ~ ")" }) %}
+      <ul class="github-commit-list">
+        {% for commit in repo.commits %}
+        <li>
+          <code><a href="{{ commit.url }}" target="_blank" rel="noopener">{{ commit.sha }}</a></code>
+          <span>{{ commit.message }}</span>
+          <small>by {{ commit.author }}</small>
+        </li>
+        {% endfor %}
+      </ul>
+    {% endcall %}
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>

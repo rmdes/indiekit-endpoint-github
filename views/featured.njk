@@ -1,0 +1,9 @@
+{% extends "layouts/github.njk" %}
+
+{% block github %}
+  {% if featured and featured.length > 0 %}
+    {% include "partials/github-featured.njk" %}
+  {% else %}
+    {{ prose({ text: __("github.featured.none") }) }}
+  {% endif %}
+{% endblock %}
