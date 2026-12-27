@@ -2,7 +2,7 @@
 
 {% block github %}
   {% if error %}
-    {{ prose({ text: error.message }) }}
+    {# Shown by Indiekit’s layout #}
   {% elif stars and stars.length > 0 %}
     <ul class="github-list github-list--grid">
       {% for star in stars %}
