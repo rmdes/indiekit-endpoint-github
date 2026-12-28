@@ -20,7 +20,7 @@ const publicRouter = express.Router();
 
 const defaults = {
   mountPath: "/github",
-  username: "",
+  username: process.env.GITHUB_USERNAME ?? "",
   token: process.env.GITHUB_TOKEN,
   cacheTtl: 900_000, // 15 minutes in ms
   limits: {
@@ -47,7 +47,7 @@ export default class GitHubEndpoint {
   }
 
   get environment() {
-    return ["GITHUB_TOKEN"];
+    return ["GITHUB_TOKEN", "GITHUB_USERNAME"];
   }
 
   get localesDirectory() {

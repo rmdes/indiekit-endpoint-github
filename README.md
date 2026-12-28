@@ -28,7 +28,7 @@ export default {
 
 | Option | Type | Description |
 | :--- | :--- | :--- |
-| `username` | `string` | Your GitHub username. **Required**. |
+| `username` | `string` | Your GitHub username. **Required**, defaults to the `GITHUB_USERNAME` environment variable. |
 | `token` | `string` | GitHub personal access token. _Optional_, defaults to the `GITHUB_TOKEN` environment variable. Without one, GitHub allows 60 requests an hour, and the full list of stars is not collected. |
 | `mountPath` | `string` | Path to the plug-in. _Optional_, defaults to `/github`. |
 | `featuredRepos` | `Array<string>` | Repositories to show with their latest commits. _Optional_. |
