@@ -116,6 +116,10 @@ export default class GitHubEndpoint {
   init(Indiekit) {
     Indiekit.addEndpoint(this);
 
+    // Indiekit sets this at each request, but background work can start before
+    // the first one
+    Indiekit.config.application.collections = Indiekit.collections;
+
     // Cache for starred repositories
     Indiekit.addCollection("github_stars", [
       { key: { fullName: 1 }, unique: true },
